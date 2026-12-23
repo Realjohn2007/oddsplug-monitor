@@ -15,6 +15,11 @@ PASSWORD = os.environ["ODDSPLUG_PASSWORD"]
 TG_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TG_CHAT = os.environ["TELEGRAM_CHAT_ID"]
 
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+)
+
 
 def send_telegram(text):
     requests.post(
@@ -41,16 +46,19 @@ def scrape_alerts():
     """Log in, load the arbs page, and return a list of alert dicts."""
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page()
-        page.goto(LOGIN_URL, wait_until="networkidle")
+        page = browser.new_page(user_agent=USER_AGENT)
+        page.set_default_timeout(60000)
+
+        page.goto(LOGIN_URL, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(3000)
         # Adjust these selectors to the real login form if they differ.
         page.fill("input[type='email'], input[name='email'], input[name='username']", EMAIL)
         page.fill("input[type='password']", PASSWORD)
         page.click("button[type='submit']")
-        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(5000)
 
-        page.goto(HOME_URL, wait_until="networkidle")
-        page.wait_for_timeout(3000)
+        page.goto(HOME_URL, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(8000)
 
         # Each arb row is a block containing a profit % and two legs with bookmaker logos.
         rows = page.evaluate("""() => {
